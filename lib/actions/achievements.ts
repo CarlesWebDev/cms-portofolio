@@ -2,7 +2,7 @@
 import { revalidateTag, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/supabase/server";
-import { achievementSchema } from "@/lib/validators";
+import { achievementSchema, uuidSchema } from "@/lib/validators";
 export type ActionState = {
     error?: string;
     success?: string;
@@ -27,7 +27,7 @@ export async function saveAchievement(_prev: ActionState, formData: FormData): P
             year: input.year,
             credential_url: input.credential_url,
             status: input.status,
-            image_id: imageId || null,
+            image_id: imageId && uuidSchema.safeParse(imageId).success ? imageId : null,
         };
         let error: string | null = null;
         if (isNew) {
@@ -66,9 +66,11 @@ export async function saveAchievement(_prev: ActionState, formData: FormData): P
     redirect(`/admin/prestasi?toast=${encodeURIComponent(isNew ? "Prestasi baru tersimpan ✓" : "Perubahan prestasi tersimpan ✓")}`);
 }
 export async function deleteAchievement(formData: FormData) {
-    const id = String(formData.get("id") ?? "");
-    if (!id)
+    const rawId = String(formData.get("id") ?? "");
+    const parsedId = uuidSchema.safeParse(rawId);
+    if (!parsedId.success)
         return;
+    const id = parsedId.data;
     const { supabase } = await requireAdmin();
     const { data: existing } = await supabase
         .from("achievements")

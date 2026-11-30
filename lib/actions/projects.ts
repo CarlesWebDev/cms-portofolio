@@ -2,7 +2,8 @@
 import { revalidateTag, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/supabase/server";
-import { projectSchema, parseTechStack, type ProjectInput } from "@/lib/validators";
+import { projectSchema, parseTechStack, uuidSchema, type ProjectInput } from "@/lib/validators";
+import { SEED_PROJECTS } from "@/lib/seed-projects";
 export type ActionState = {
     error?: string;
     success?: string;
@@ -21,7 +22,7 @@ export async function saveProject(_prev: ActionState, formData: FormData): Promi
     const input = parsed.data as ProjectInput;
     const thumbnailId = String(formData.get("thumbnail_id") ?? "").trim();
     try {
-        const { supabase, user } = await requireAdmin();
+        const { supabase } = await requireAdmin();
         const row = {
             title: input.title,
             slug: input.slug,
@@ -33,9 +34,10 @@ export async function saveProject(_prev: ActionState, formData: FormData): Promi
             repo_url: input.repo_url,
             tech_stack: parseTechStack(input.tech_stack ?? ""),
             cs_problem: input.cs_problem || null,
+            cs_solution: input.cs_solution || null,
             cs_role: input.cs_role || null,
             cs_result: input.cs_result || null,
-            thumbnail_id: thumbnailId || null,
+            thumbnail_id: thumbnailId && uuidSchema.safeParse(thumbnailId).success ? thumbnailId : null,
         };
         let error: string | null = null;
         if (isNew) {
@@ -77,9 +79,11 @@ export async function saveProject(_prev: ActionState, formData: FormData): Promi
     redirect(`/admin/projek?toast=${encodeURIComponent(isNew ? "Projek baru tersimpan ✓" : "Perubahan projek tersimpan ✓")}`);
 }
 export async function deleteProject(formData: FormData) {
-    const id = String(formData.get("id") ?? "");
-    if (!id)
+    const rawId = String(formData.get("id") ?? "");
+    const parsedId = uuidSchema.safeParse(rawId);
+    if (!parsedId.success)
         return;
+    const id = parsedId.data;
     const { supabase } = await requireAdmin();
     const { data: existing } = await supabase
         .from("projects")
@@ -113,4 +117,45 @@ export async function publishAll(_prev: ActionState, _formData: FormData): Promi
         });
     }
     return { success: "Situs publik sudah di-refresh." };
+}
+export async function syncSeedProjects() {
+    const { supabase } = await requireAdmin();
+    const { data: existingRows } = await supabase
+        .from("projects")
+        .select("id, slug, live_url, repo_url, cs_solution");
+    const existingBySlug = new Map((existingRows ?? []).map((r) => [r.slug as string, r]));
+    let inserted = 0;
+    let updated = 0;
+
+    for (const item of SEED_PROJECTS) {
+        const existing = existingBySlug.get(item.slug);
+        if (existing) {
+            await supabase
+                .from("projects")
+                .update({
+                title: item.title,
+                category: item.category,
+                year: item.year,
+                tech_stack: item.tech_stack,
+                live_url: item.live_url ?? existing.live_url,
+                repo_url: item.repo_url ?? existing.repo_url,
+                cs_solution: item.cs_solution ?? existing.cs_solution,
+                sort_order: item.sort_order,
+            })
+                .eq("id", existing.id);
+            updated++;
+        }
+        else {
+            await supabase.from("projects").insert({
+                ...item,
+                status: "published",
+            });
+            inserted++;
+        }
+    }
+
+    await logActivity(supabase, "projects", null, "update", `Sync projek: ${inserted} ditambah, ${updated} diperbarui`);
+    revalidateTag("projects", "max");
+    updateTag("admin-projects");
+    redirect(`/admin/projek?toast=${encodeURIComponent(`Sync selesai: ${inserted} ditambah, ${updated} diperbarui ✓`)}`);
 }

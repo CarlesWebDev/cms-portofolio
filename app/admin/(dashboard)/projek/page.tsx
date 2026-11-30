@@ -3,6 +3,8 @@ import Link from "next/link";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { Project } from "@/lib/types";
 import { SetupNotice } from "@/components/admin/SetupNotice";
+import { syncSeedProjects } from "@/lib/actions/projects";
+import { SubmitButton } from "@/components/admin/ui";
 export const metadata = { title: "Projek — CMS Portofolio" };
 export default async function ProjekListPage({ searchParams, }: PageProps<"/admin/projek">) {
     await connection();
@@ -15,8 +17,10 @@ export default async function ProjekListPage({ searchParams, }: PageProps<"/admi
         query = query.ilike("title", `%${q}%`);
     if (kategori)
         query = query.eq("category", kategori);
-    const { data: projects } = await query;
-    const { data: all } = await supabase.from("projects").select("category");
+    const [{ data: projects }, { data: all }] = await Promise.all([
+        query,
+        supabase.from("projects").select("category"),
+    ]);
     const categories = [...new Set((all ?? []).map((p) => p.category).filter(Boolean))];
     return (<div className="max-w-5xl">
       <div className="flex flex-wrap items-end justify-between gap-4 mb-8">
@@ -24,9 +28,16 @@ export default async function ProjekListPage({ searchParams, }: PageProps<"/admi
           <p className="label-mono text-[var(--muted)] mb-2">Yang pernah saya bikin</p>
           <h1 className="font-display text-[clamp(2rem,5vw,3.5rem)] leading-none">Projek</h1>
         </div>
-        <Link href="/admin/projek/baru" className="btn-primary">
-          Tambah projek
-        </Link>
+        <div className="flex flex-wrap items-center gap-3">
+          <form action={syncSeedProjects}>
+            <SubmitButton className="btn-ghost" pending="Menyinkronkan…">
+              Sync 20 projek
+            </SubmitButton>
+          </form>
+          <Link href="/admin/projek/baru" className="btn-primary">
+            Tambah projek
+          </Link>
+        </div>
       </div>
 
       <form className="flex flex-wrap gap-3 mb-8" role="search">

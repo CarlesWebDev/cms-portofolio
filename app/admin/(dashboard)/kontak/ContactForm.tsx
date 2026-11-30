@@ -58,7 +58,7 @@ export function ContactForm({ contact, socials, }: {
             </div>
             <div>
               <label htmlFor="copy_button_label" className="label-mono block mb-2 text-[var(--muted)]">
-                Teks tombol "Salin email"
+                Teks tombol &ldquo;Salin email&rdquo;
               </label>
               <input id="copy_button_label" name="copy_button_label" className="input" defaultValue={contact?.copy_button_label ?? ""} placeholder="Salin email" maxLength={100}/>
             </div>

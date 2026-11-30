@@ -2,14 +2,17 @@
 import { updateTag } from "next/cache";
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/supabase/server";
+import { uuidSchema } from "@/lib/validators";
 export type MediaActionState = {
     error?: string;
     success?: string;
 };
 export async function deleteMedia(_prev: MediaActionState, formData: FormData): Promise<MediaActionState> {
-    const id = String(formData.get("id") ?? "");
-    if (!id)
-        return {};
+    const rawId = String(formData.get("id") ?? "");
+    const parsedId = uuidSchema.safeParse(rawId);
+    if (!parsedId.success)
+        return { error: "ID media tidak valid." };
+    const id = parsedId.data;
     const { supabase } = await requireAdmin();
     const [proj, ach, abt, st] = await Promise.all([
         supabase.from("projects").select("title").eq("thumbnail_id", id).limit(1),

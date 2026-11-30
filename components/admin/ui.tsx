@@ -1,6 +1,6 @@
 "use client";
 import { useFormStatus } from "react-dom";
-import { useEffect, useState } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { Moon, Sun } from "@phosphor-icons/react";
 export function SubmitButton({ children, className = "btn-primary", pending: pendingLabel = "Menyimpan…", }: {
     children: React.ReactNode;
@@ -25,24 +25,29 @@ export function ConfirmSubmitButton({ children, message, className = "btn-danger
       {pending ? "Menghapus…" : children}
     </button>);
 }
+const subscribeTheme = (cb: () => void) => {
+    window.addEventListener("storage", cb);
+    window.addEventListener("cms-theme-change", cb);
+    return () => {
+        window.removeEventListener("storage", cb);
+        window.removeEventListener("cms-theme-change", cb);
+    };
+};
+const getThemeSnapshot = () => localStorage.getItem("theme") === "dark";
+const getServerThemeSnapshot = () => false;
+
 export function ThemeToggle() {
-    const [dark, setDark] = useState(false);
+    const dark = useSyncExternalStore(subscribeTheme, getThemeSnapshot, getServerThemeSnapshot);
     useEffect(() => {
-        const isDark = localStorage.getItem("theme") === "dark";
-        setDark(isDark);
-        applyTheme(isDark);
-    }, []);
-    function applyTheme(next: boolean) {
         const root = document.documentElement;
-        root.classList.toggle("dark", next);
-        root.classList.toggle("light", !next);
-    }
+        root.classList.toggle("dark", dark);
+        root.classList.toggle("light", !dark);
+    }, [dark]);
     return (<button type="button" aria-label={dark ? "Ganti ke mode terang" : "Ganti ke mode gelap"} title={dark ? "Mode terang" : "Mode gelap"} onClick={() => {
             const next = !dark;
-            setDark(next);
-            applyTheme(next);
             localStorage.setItem("theme", next ? "dark" : "light");
+            window.dispatchEvent(new Event("cms-theme-change"));
         }} className="w-9 h-9 flex items-center justify-center border border-[var(--line)] text-[var(--muted)] hover:text-[var(--accent)] hover:border-[var(--accent)] transition-colors">
-      {dark ? <Sun size={16} weight="bold"/> : <Moon size={16} weight="bold"/>}
+      {dark ? <Sun size={16} weight="bold" aria-hidden="true"/> : <Moon size={16} weight="bold" aria-hidden="true"/>}
     </button>);
 }

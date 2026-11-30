@@ -62,7 +62,7 @@ export function ImageUpload({ name, initialId, initialUrl, label = "Gambar (opsi
           {error}
         </p>)}
       {id && !uploading && !error && (<p className="text-sm text-[var(--accent)] mt-2">
-          Gambar siap — tersimpan saat kamu tekan Simpan.
+          Gambar siap, bakal tersimpan saat kamu tekan Simpan.
         </p>)}
 
       <MediaPickerModal open={pickerOpen} onClose={() => setPickerOpen(false)} onPick={(m) => {

@@ -30,9 +30,11 @@ export const projectSchema = z.object({
     repo_url: optionalUrl,
     tech_stack: z.string().trim().optional().default(""),
     cs_problem: z.string().trim().max(2000).optional().default(""),
+    cs_solution: z.string().trim().max(2000).optional().default(""),
     cs_role: z.string().trim().max(2000).optional().default(""),
     cs_result: z.string().trim().max(2000).optional().default(""),
 });
+export const uuidSchema = z.string().uuid("ID tidak valid");
 export type ProjectInput = z.infer<typeof projectSchema>;
 export const achievementSchema = z.object({
     title: z.string().trim().min(1, "Judul wajib diisi").max(200),

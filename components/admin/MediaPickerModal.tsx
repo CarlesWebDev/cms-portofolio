@@ -10,25 +10,29 @@ export function MediaPickerModal({ open, onClose, onPick, }: {
         url: string;
     }) => void;
 }) {
-    const [items, setItems] = useState<Media[]>([]);
-    const [loading, setLoading] = useState(false);
+    const [items, setItems] = useState<Media[] | null>(null);
     const [uploading, setUploading] = useState(false);
     const [error, setError] = useState("");
     const [dragging, setDragging] = useState(false);
     const inputRef = useRef<HTMLInputElement>(null);
+    const loading = open && items === null;
     useEffect(() => {
         if (!open)
             return;
-        setLoading(true);
+        let cancelled = false;
         const supabase = createSupabaseBrowserClient();
         supabase
             .from("media")
             .select("*")
             .order("created_at", { ascending: false })
             .then(({ data }) => {
-            setItems((data ?? []) as Media[]);
-            setLoading(false);
+            if (!cancelled) {
+                setItems((data ?? []) as Media[]);
+            }
         });
+        return () => {
+            cancelled = true;
+        };
     }, [open]);
     useEffect(() => {
         if (!open)
@@ -49,7 +53,7 @@ export function MediaPickerModal({ open, onClose, onPick, }: {
                     continue;
                 const { uploadMedia } = await import("@/lib/media-upload");
                 const media = await uploadMedia(file);
-                setItems((prev) => [media as unknown as Media, ...prev]);
+                setItems((prev) => [media as unknown as Media, ...(prev ?? [])]);
             }
         }
         catch (err) {
@@ -83,7 +87,7 @@ export function MediaPickerModal({ open, onClose, onPick, }: {
             {uploading ? "Mengunggah…" : "Upload baru (bisa banyak sekaligus)"}
           </button>
           <p className="label-mono text-[var(--muted)] mt-2">
-            Atau drop gambar ke sini — otomatis dikompres ke WebP.
+            Atau drop gambar ke sini, otomatis dikompres ke WebP.
           </p>
           {error && (<p role="alert" className="text-sm mt-2" style={{ color: "#ff4d4d" }}>
               {error}
@@ -92,8 +96,8 @@ export function MediaPickerModal({ open, onClose, onPick, }: {
 
         <div className="overflow-y-auto p-5 grid grid-cols-2 sm:grid-cols-3 gap-4">
           {loading && <p className="text-sm text-[var(--muted)]">Memuat…</p>}
-          {!loading && items.length === 0 && (<p className="text-sm text-[var(--muted)]">Belum ada gambar di Media.</p>)}
-          {items.map((m) => (<button key={m.id} type="button" className="text-left group" onClick={() => {
+          {!loading && (items?.length ?? 0) === 0 && (<p className="text-sm text-[var(--muted)]">Belum ada gambar di Media.</p>)}
+          {(items ?? []).map((m) => (<button key={m.id} type="button" className="text-left group" onClick={() => {
                 onPick({ id: m.id, url: m.url });
                 onClose();
             }}>

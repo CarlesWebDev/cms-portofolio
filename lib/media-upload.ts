@@ -1,19 +1,29 @@
 "use client";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
-export async function toWebp(file: File): Promise<Blob> {
+export async function toWebp(file: File): Promise<{ blob: Blob; width: number; height: number }> {
     const bitmap = await createImageBitmap(file);
-    const scale = Math.min(1, 1600 / bitmap.width);
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.round(bitmap.width * scale);
-    canvas.height = Math.round(bitmap.height * scale);
-    canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    return new Promise((resolve, reject) => {
-        canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("Gagal mengompres gambar."))), "image/webp", 0.8);
-    });
+    try {
+        const scale = Math.min(1, 1600 / bitmap.width);
+        const width = Math.round(bitmap.width * scale);
+        const height = Math.round(bitmap.height * scale);
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        canvas.getContext("2d")!.drawImage(bitmap, 0, 0, width, height);
+        const blob = await new Promise<Blob>((resolve, reject) => {
+            canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Gagal mengompres gambar."))), "image/webp", 0.8);
+        });
+        return { blob, width, height };
+    } finally {
+        bitmap.close();
+    }
 }
 export async function uploadMedia(file: File, compress = true) {
     const supabase = createSupabaseBrowserClient();
-    const blob = compress ? await toWebp(file) : file;
+    const compressed = compress ? await toWebp(file) : null;
+    const blob = compressed ? compressed.blob : file;
+    const width = compressed?.width ?? null;
+    const height = compressed?.height ?? null;
     const base = file.name
         .replace(/\.[^.]+$/, "")
         .toLowerCase()
@@ -30,17 +40,6 @@ export async function uploadMedia(file: File, compress = true) {
         throw upErr;
     const { data } = supabase.storage.from("media").getPublicUrl(path);
     const publicUrl = data.publicUrl;
-    let width: number | null = null;
-    let height: number | null = null;
-    try {
-        if (compress) {
-            const bitmap = await createImageBitmap(file);
-            width = Math.round(bitmap.width * Math.min(1, 1600 / bitmap.width));
-            height = Math.round(bitmap.height * Math.min(1, 1600 / bitmap.width));
-        }
-    }
-    catch {
-    }
     const { data: media, error: dbErr } = await supabase
         .from("media")
         .insert({

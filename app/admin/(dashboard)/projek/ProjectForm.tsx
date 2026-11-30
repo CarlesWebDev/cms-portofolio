@@ -88,6 +88,9 @@ export function ProjectForm({ project, thumbnailUrl, }: {
           <Field label="Masalah">
             <textarea name="cs_problem" rows={2} className="textarea" defaultValue={project?.cs_problem ?? ""}/>
           </Field>
+          <Field label="Solusi">
+            <textarea name="cs_solution" rows={2} className="textarea" defaultValue={project?.cs_solution ?? ""}/>
+          </Field>
           <Field label="Peran saya">
             <textarea name="cs_role" rows={2} className="textarea" defaultValue={project?.cs_role ?? ""}/>
           </Field>
