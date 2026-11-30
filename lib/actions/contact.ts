@@ -37,6 +37,9 @@ export async function saveContact(_prev: ActionState, formData: FormData): Promi
                 if (value.startsWith("0"))
                     value = `62${value.slice(1)}`;
             }
+            else if (value && !/^https:\/\/.+\..+/.test(value)) {
+                return { error: `URL ${platform} harus diawali https://` };
+            }
             const visible = formData.get(`visible_${platform}`) === "on";
             const { data: existing } = await supabase
                 .from("social_links")

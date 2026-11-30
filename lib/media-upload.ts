@@ -18,10 +18,19 @@ export async function toWebp(file: File): Promise<{ blob: Blob; width: number; h
         bitmap.close();
     }
 }
+const ALLOWED_UPLOAD_TYPES = new Set(["image/png", "image/jpeg", "image/webp", "image/gif"]);
+const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
+
 export async function uploadMedia(file: File, compress = true) {
+    if (!ALLOWED_UPLOAD_TYPES.has(file.type)) {
+        throw new Error("Format gambar harus PNG, JPG, WebP, atau GIF.");
+    }
     const supabase = createSupabaseBrowserClient();
     const compressed = compress ? await toWebp(file) : null;
     const blob = compressed ? compressed.blob : file;
+    if (blob.size > MAX_UPLOAD_BYTES) {
+        throw new Error("Ukuran gambar maksimal 5 MB.");
+    }
     const width = compressed?.width ?? null;
     const height = compressed?.height ?? null;
     const base = file.name
